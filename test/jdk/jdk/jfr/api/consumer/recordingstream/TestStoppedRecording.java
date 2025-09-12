@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2025, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -23,11 +23,16 @@
 
 package jdk.jfr.api.consumer.recordingstream;
 
-import java.util.concurrent.CountDownLatch;
-
 import jdk.jfr.Event;
 import jdk.jfr.FlightRecorder;
+import jdk.jfr.FlightRecorderListener;
+import jdk.jfr.Recording;
+import jdk.jfr.RecordingState;
+import jdk.jfr.consumer.RecordedEvent;
 import jdk.jfr.consumer.RecordingStream;
+
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * @test
@@ -40,22 +45,47 @@ import jdk.jfr.consumer.RecordingStream;
  */
 public class TestStoppedRecording {
 
+    private static class SendEventListener implements FlightRecorderListener {
+        @Override
+        public void recordingStateChanged(Recording recording) {
+            if (recording.getState() == RecordingState.RUNNING) {
+                StopEvent e = new StopEvent();
+                e.commit();
+            }
+        }
+    }
+
     private static final class StopEvent extends Event {
     }
 
+    private static final Consumer<RecordedEvent> STOP_RECORDING = e -> {
+        List<Recording> recordings = FlightRecorder.getFlightRecorder().getRecordings().stream().filter(r -> r.getState() == RecordingState.RUNNING).toList();
+        if (recordings.size() != 1) {
+            throw new IllegalStateException("Expected one recording to be running");
+        }
+        Recording r = recordings.getFirst();
+        r.stop();
+    };
+
     public static void main(String... args) throws Exception {
-        CountDownLatch latch = new CountDownLatch(1);
+        FlightRecorder.addListener(new SendEventListener());
+        sync();
+        async();
+    }
+
+    private static void sync() throws Exception {
         try (RecordingStream rs = new RecordingStream()) {
-            rs.onEvent(e -> {
-                FlightRecorder.getFlightRecorder().getRecordings().getFirst().stop();
-            });
-            rs.onClose(() -> {
-                latch.countDown();
-            });
+            rs.onEvent(STOP_RECORDING);
+            rs.start();
+        }
+    }
+
+    private static void async() throws Exception {
+        try (RecordingStream rs = new RecordingStream()) {
+            rs.onEvent(STOP_RECORDING);
             rs.startAsync();
-            StopEvent stop = new StopEvent();
-            stop.commit();
-            latch.await();
+            rs.awaitTermination();
+            rs.stop();
         }
     }
 }
