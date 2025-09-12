@@ -26,8 +26,8 @@ package jdk.vm.ci.meta;
  * Represents an enum constant within {@link AnnotationData}.
  */
 public final class EnumData {
-    private final JavaType type;
-    private final String name;
+    public final ResolvedJavaType enumType;
+    public final String name;
 
     /**
      * Creates an enum constant.
@@ -35,23 +35,9 @@ public final class EnumData {
      * @param type the {@linkplain Enum enum type}
      * @param name the {@linkplain Enum#name() name} of the enum
      */
-    public EnumData(JavaType type, String name) {
-        this.type = type;
+    public EnumData(ResolvedJavaType enumType, String name) {
+        this.enumType = enumType;
         this.name = name;
-    }
-
-    /**
-     * Gets the {@linkplain Enum enum type}.
-     */
-    public JavaType getEnumType() {
-        return type;
-    }
-
-    /**
-     * Gets the {@linkplain Enum#name() name} of the enum.
-     */
-    public String getName() {
-        return name;
     }
 
     @Override
@@ -61,18 +47,14 @@ public final class EnumData {
 
     @Override
     public boolean equals(Object obj) {
-        if (this == obj) {
-            return true;
-        }
-        if (obj instanceof EnumData) {
-            EnumData that = (EnumData) obj;
-            return this.type.equals(that.type) && this.name.equals(that.name);
+        if (obj instanceof EnumData that) {
+            return this.enumType.equals(that.enumType) && this.name.equals(that.name);
         }
         return false;
     }
 
     @Override
     public int hashCode() {
-        return this.type.hashCode() ^ this.name.hashCode();
+        return this.enumType.hashCode() ^ this.name.hashCode();
     }
 }
